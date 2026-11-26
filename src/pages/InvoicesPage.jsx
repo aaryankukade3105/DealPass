@@ -246,7 +246,7 @@ const statCards = [
     key: "total",
     label: "Total",
     value: stats.total,
-    icon: <Receipt size={17} color="#6C5CE7" />,
+    icon: <Receipt size={17} color="#5e4bf0" />,
     iconBg: "rgba(108,92,231,0.16)",
     accent: "rgba(108,92,231,0.45)",
     bg: "rgba(237,233,254,0.65)",
