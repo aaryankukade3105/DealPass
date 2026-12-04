@@ -56,6 +56,11 @@ const BLOCKED_STATUSES = [
   "Approved",
 ];
 
+function nowHHMM() {
+  const t = new Date();
+  return `${pad(t.getHours())}:${pad(t.getMinutes())}`;
+}
+
 /* ------------------------------------------------------------------ */
 /* Day sheet: shoots on the tapped day + add form                      */
 /* ------------------------------------------------------------------ */
@@ -77,7 +82,9 @@ function DaySheet({ dateKey, today, dayShoots, eligibleDeals, busy, onClose, onA
     if (deal && !location) setLocation(deal.shoot_location || "");
   };
 
-  const canSubmit = Boolean(dealId && date && time) && !busy;
+  const chosenDeal = eligibleDeals.find((d) => String(d.id) === dealId);
+  const timeInPast = Boolean(time) && date === today && time < nowHHMM();
+  const canSubmit = Boolean(dealId && date && time) && !timeInPast && !busy;
 
   const submit = async () => {
     if (!canSubmit) return;
@@ -283,6 +290,26 @@ function DaySheet({ dateKey, today, dayShoots, eligibleDeals, busy, onClose, onA
                     </select>
                   </Field>
 
+                  {chosenDeal?.shoot_date && (
+                    <div
+                      style={{
+                        marginTop: -6,
+                        marginBottom: 14,
+                        padding: "10px 12px",
+                        borderRadius: 10,
+                        background: "#FFF8E6",
+                        border: "1px solid #F4D27A",
+                        color: "#8A5A00",
+                        fontSize: 12.5,
+                        lineHeight: 1.5,
+                      }}
+                    >
+                      {chosenDeal.brand_name} already has a shoot on{" "}
+                      {formatLongDate(dealDateKey(chosenDeal))}. A deal holds one shoot, so
+                      adding this will move it to the new date.
+                    </div>
+                  )}
+
                   <Field label="Shoot Date *">
                     <DateField
                       value={date}
@@ -295,6 +322,11 @@ function DaySheet({ dateKey, today, dayShoots, eligibleDeals, busy, onClose, onA
 
                   <Field label="Shoot Time *">
                     <TimeField value={time} onChange={setTime} />
+                    {timeInPast && (
+                      <div style={{ marginTop: 6, fontSize: 12, color: "#DC2626", fontWeight: 600 }}>
+                        That time has already passed today. Pick a later time or another day.
+                      </div>
+                    )}
                   </Field>
 
                   <Field label="Shoot Location">
@@ -407,11 +439,23 @@ export default function ContentCalendarPage({
     setBusy(true);
     try {
       const deal = deals.find((d) => String(d.id) === String(dealId));
-      await updateShootStatus(deal.id, "Scheduled", {
+      const saved = await updateShootStatus(deal.id, "Scheduled", {
         shoot_date: date,
         shoot_time: time,
         shoot_location: location.trim() || null,
       });
+
+      // Make sure the server really kept the date we asked for.
+      const savedDate = (saved?.shoot_date || "").slice(0, 10);
+      if (saved && savedDate !== date) {
+        console.error("Shoot date was not saved.", { requested: date, returned: saved });
+        showAlert?.(
+          "error",
+          "Shoot Not Saved",
+          "The shoot date did not save. Please try again."
+        );
+        return false;
+      }
 
       showToast?.("Shoot added to your calendar.");
 
