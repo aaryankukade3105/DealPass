@@ -42,6 +42,7 @@ import ResetPasswordPage from "./pages/ResetPasswordPage";
 import InvoicesPage from "./pages/InvoicesPage";
 import DeleteAccountRequestSheet from "./components/profile/DeleteAccountRequestSheet";
 import { deleteInvoiceByDealId } from "./services/invoiceService";
+import ContentCalendarPage from "./pages/ContentCalenderPage";
 /* ---------------------------------- constants ---------------------------------- */
 
 const STORAGE_KEYS = {
@@ -954,6 +955,7 @@ case "Cancelled":
  const PAGE_TITLES = {
   dashboard: "Dashboard",
   deals: "Your deals",
+   calendar: "Content calendar",
   invoices: "Invoices",
   profile: "Profile",
 };
@@ -1112,7 +1114,15 @@ case "Cancelled":
     }}
   />
 )}
-
+{page === "calendar" && (
+  <ContentCalendarPage
+    deals={deals}
+    updateShootStatus={updateShootStatus}
+    onOpenDeal={(d) => setSelectedDeal(d)}
+    showAlert={showAlert}
+    showToast={showToast}
+  />
+)}
         {page === "invoice-editor" && (
          <InvoiceEditorPage
   deal={selectedDeal}

@@ -41,7 +41,7 @@ import { formatINR } from "../utils/formatters";
 import { computeStats, buildChartData } from "../utils/dashboard";
 
 /* ------------------------------------------------------------------ */
-/* Purely presentational helpers — no data/behavior changes below.    */
+/* Purely presentational helpers, no data/behavior changes below.    */
 /* ------------------------------------------------------------------ */
 
 function getGreeting() {
@@ -103,6 +103,18 @@ function shootBadge(shoot) {
   }
   return base;
 }
+
+const SHOOT_HIDDEN_DEAL_STATUSES = [
+  "Negotiation",
+  "Cancelled",
+  "Completed",
+  "Content Shot",
+  "Editing",
+  "Submitted for Approval",
+  "Approved",
+];
+
+const isShootRelevant = (deal) => !SHOOT_HIDDEN_DEAL_STATUSES.includes(deal.deal_status);
 
 function isRevenueRecognized(deal) {
   return (
@@ -199,7 +211,23 @@ function DashboardPage({
 
   const greeting = useMemo(() => getGreeting(), []);
   const health = stats.paymentHealth;
-  const nextShoot = stats.upcomingShoots[0] || null;
+  // A shoot only belongs on the dashboard while its deal is still waiting to be
+  // shot. Once the deal moves on (Content Shot, Editing, Completed, etc.) or
+  // never got going (Negotiation, Cancelled), its shoot is hidden here.
+  const shoots = useMemo(() => {
+    const keep = (list) => (list || []).filter(isShootRelevant);
+    return {
+      inProgress: keep(stats.inProgressShoots),
+      cancelled: keep(stats.cancelledShoots),
+      overdue: keep(stats.overdueShoots),
+      today: keep(stats.todaysAgenda),
+      tomorrow: keep(stats.tomorrowsAgenda),
+      future: keep(stats.futureAgenda),
+      upcoming: keep(stats.upcomingShoots),
+    };
+  }, [stats]);
+
+  const nextShoot = shoots.upcoming[0] || null;
 
   const collaborationMix = useMemo(() => {
     const paid = deals.filter((d) => d.collaboration_type === "Paid").length;
@@ -223,18 +251,18 @@ function DashboardPage({
     });
   };
 
-  // All shoots, de-duplicated, in priority order. No cap: the list scrolls.
+  // All relevant shoots, de-duplicated, in priority order. No cap: the list scrolls.
   const scheduleShoots = useMemo(() => {
     const seen = new Set();
     const combined = [];
 
     [
-      ...stats.inProgressShoots,
-      ...stats.cancelledShoots,
-      ...stats.overdueShoots,
-      ...stats.todaysAgenda,
-      ...stats.tomorrowsAgenda,
-      ...stats.futureAgenda,
+      ...shoots.inProgress,
+      ...shoots.cancelled,
+      ...shoots.overdue,
+      ...shoots.today,
+      ...shoots.tomorrow,
+      ...shoots.future,
     ].forEach((d) => {
       if (seen.has(d.id)) return;
       if (hiddenDealIds.has(d.id)) return;
@@ -243,15 +271,7 @@ function DashboardPage({
     });
 
     return combined;
-  }, [
-    stats.inProgressShoots,
-    stats.cancelledShoots,
-    stats.overdueShoots,
-    stats.todaysAgenda,
-    stats.tomorrowsAgenda,
-    stats.futureAgenda,
-    hiddenDealIds,
-  ]);
+  }, [shoots, hiddenDealIds]);
 
   return (
     <div className="dp-scroll" style={{ flex: 1, overflowY: "auto", padding: "16px 16px 90px" }}>
@@ -492,9 +512,9 @@ function DashboardPage({
               </div>
 
               <div style={{ fontSize: 12, color: "var(--slate)" }}>
-                {stats.overdueShoots.length > 0
-                  ? `${stats.overdueShoots.length} need${
-                      stats.overdueShoots.length === 1 ? "s" : ""
+                {shoots.overdue.length > 0
+                  ? `${shoots.overdue.length} need${
+                      shoots.overdue.length === 1 ? "s" : ""
                     } a status update`
                   : "Your upcoming schedule"}
               </div>
@@ -502,11 +522,11 @@ function DashboardPage({
           </div>
 
           <div className="dp-display" style={{ fontSize: 22, color: "#7C3AED", fontWeight: 800 }}>
-            {stats.upcomingShoots.length}
+            {shoots.upcoming.length}
           </div>
         </div>
 
-        {!nextShoot && stats.overdueShoots.length === 0 ? (
+        {!nextShoot && shoots.overdue.length === 0 ? (
           <div style={{ textAlign: "center", color: "var(--slate)", padding: "24px 0" }}>
             No shoots scheduled
           </div>
@@ -525,7 +545,7 @@ function DashboardPage({
             }}
           >
             {scheduleShoots.map((shoot) => {
-              const isOverdue = stats.overdueShoots.some((d) => d.id === shoot.id);
+              const isOverdue = shoots.overdue.some((d) => d.id === shoot.id);
               const countdown = shootBadge(shoot);
 
               return (
@@ -1156,7 +1176,7 @@ function DashboardPage({
             {
               icon: Star,
               title: "Top Brand",
-              value: topPayingBrand?.brand_name || "—",
+              value: topPayingBrand?.brand_name || "None",
               color: "#FCE7F3",
               iconColor: "#DB2777",
             },
@@ -1373,7 +1393,7 @@ function DashboardPage({
         <div className="dp-card dpx-card" style={{ padding: "16px 8px 8px", marginBottom: 16 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 6, paddingLeft: 10 }}>
             <div className="dp-label" style={{ marginBottom: 0 }}>
-              Earnings received — last 8 weeks
+              Earnings received, last 8 weeks
             </div>
             <span
               className="dpx-live-dot"
